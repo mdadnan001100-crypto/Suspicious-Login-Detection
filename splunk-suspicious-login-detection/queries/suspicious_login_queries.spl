@@ -1,0 +1,85 @@
+index=auth_logs
+| rex field=_raw "^(?<timestamp>[^,]+),(?<EventCode>[^,]+),(?<user>[^,]+),(?<src_ip>[^,]+),(?<dest_ip>[^,]+),(?<action>[^,]+),(?<service>[^,]+),(?<message>.*)$"
+
+
+1. Total Authentication Events
+
+index=auth_logs
+| stats count
+
+
+2. Total Failed Logins
+
+index=auth_logs
+| rex field=_raw "^(?<timestamp>[^,]+),(?<EventCode>[^,]+),(?<user>[^,]+),(?<src_ip>[^,]+),(?<dest_ip>[^,]+),(?<action>[^,]+),(?<service>[^,]+),(?<message>.*)$"
+| search action="Failed"
+| stats count
+
+
+3.Total Successful Logins
+
+
+index=auth_logs
+| rex field=_raw "^(?<timestamp>[^,]+),(?<EventCode>[^,]+),(?<user>[^,]+),(?<src_ip>[^,]+),(?<dest_ip>[^,]+),(?<action>[^,]+),(?<service>[^,]+),(?<message>.*)$"
+| search action="Success"
+| stats count
+
+
+4.Unique Source IPs
+
+
+index=auth_logs
+| rex field=_raw "^(?<timestamp>[^,]+),(?<EventCode>[^,]+),(?<user>[^,]+),(?<src_ip>[^,]+),(?<dest_ip>[^,]+),(?<action>[^,]+),(?<service>[^,]+),(?<message>.*)$"
+| stats dc(src_ip) as unique_source_ips
+
+
+5.After-Hours Login Count
+
+
+index=auth_logs
+| rex field=_raw "^(?<timestamp>[^,]+),(?<EventCode>[^,]+),(?<user>[^,]+),(?<src_ip>[^,]+),(?<dest_ip>[^,]+),(?<action>[^,]+),(?<service>[^,]+),(?<message>.*)$"
+| search action="Success"
+| eval login_time=strptime(timestamp,"%Y-%m-%d %H:%M:%S")
+| eval hour=tonumber(strftime(login_time,"%H"))
+| where hour < 6 OR hour >= 22
+| stats count
+
+
+
+6. Login Activity Over Time
+
+index=auth_logs
+| rex field=_raw "^(?<timestamp>[^,]+),(?<EventCode>[^,]+),(?<user>[^,]+),(?<src_ip>[^,]+),(?<dest_ip>[^,]+),(?<action>[^,]+),(?<service>[^,]+),(?<message>.*)$"
+| timechart span=1h count by action
+
+
+7.Top Attacking IPs
+
+index=auth_logs
+| rex field=_raw "^(?<timestamp>[^,]+),(?<EventCode>[^,]+),(?<user>[^,]+),(?<src_ip>[^,]+),(?<dest_ip>[^,]+),(?<action>[^,]+),(?<service>[^,]+),(?<message>.*)$"
+| search action="Failed"
+| stats count as failed_attempts by src_ip
+| sort -failed_attempts
+| head 10
+
+
+8.Potential Brute-Force Attacks
+
+index=auth_logs
+| rex field=_raw "^(?<timestamp>[^,]+),(?<EventCode>[^,]+),(?<user>[^,]+),(?<src_ip>[^,]+),(?<dest_ip>[^,]+),(?<action>[^,]+),(?<service>[^,]+),(?<message>.*)$"
+| search action="Failed"
+| stats count as failed_attempts by user, src_ip
+| where failed_attempts >= 5
+| sort -failed_attempts
+
+
+9.After-Hours Successful Logins 
+
+
+index=auth_logs
+| rex field=_raw "^(?<timestamp>[^,]+),(?<EventCode>[^,]+),(?<user>[^,]+),(?<src_ip>[^,]+),(?<dest_ip>[^,]+),(?<action>[^,]+),(?<service>[^,]+),(?<message>.*)$"
+| search action="Success"
+| eval login_time=strptime(timestamp,"%Y-%m-%d %H:%M:%S")
+| eval hour=tonumber(strftime(login_time,"%H"))
+| where hour < 6 OR hour >= 22
+| table timestamp user src_ip service
